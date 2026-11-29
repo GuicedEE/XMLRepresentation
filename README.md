@@ -5,7 +5,7 @@ Represents objects as XML using JAXB.
 ## Native Image
 
 This module depends on GlassFish JAXB Runtime and Core **4.0.9**, as pinned by
-the GuicedEE Jakarta BOM. Its JAR contains the reachability metadata under
+the Guiced Jakarta BOM. Its JAR contains the reachability metadata under
 `META-INF/native-image/com.guicedee.modules.representations/xml-representation/`.
 The JAXB JARs retain their upstream JPMS descriptors and service providers.
 
