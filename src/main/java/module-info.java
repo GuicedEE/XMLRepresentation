@@ -8,4 +8,7 @@ module com.guicedee.xmlrepresentation {
     requires java.xml;
     requires jakarta.xml.bind;
     requires jakarta.validation;
+
+    provides com.guicedee.client.services.lifecycle.IGuicePreDestroy with
+            com.guicedee.modules.services.xmlrepresentation.XmlContextShutdown;
 }

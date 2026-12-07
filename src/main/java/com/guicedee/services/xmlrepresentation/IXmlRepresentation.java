@@ -39,13 +39,7 @@ public interface IXmlRepresentation<J> {
     default J fromXml(String xml, Class<J> type) {
         try {
             J instance = type.getDeclaredConstructor().newInstance();
-            JAXBContext context = null;
-            if (XmlContexts.JAXB.containsKey(type)) {
-                context = XmlContexts.JAXB.get(type);
-            } else {
-                context = JAXBContext.newInstance(type);
-                XmlContexts.JAXB.put(type, context);
-            }
+            JAXBContext context = XmlContexts.get(type);
             JAXBIntrospector introspector = context.createJAXBIntrospector();
             Unmarshaller unmarshaller = context.createUnmarshaller();
             try (StringReader sr = new StringReader(xml)) {
@@ -96,13 +90,7 @@ public interface IXmlRepresentation<J> {
     default String toXml() {
         Object requestObject = this;
         try (StringWriter stringWriter = new StringWriter()) {
-            JAXBContext context = null;
-            if (XmlContexts.JAXB.containsKey(requestObject.getClass())) {
-                context = XmlContexts.JAXB.get(requestObject.getClass());
-            } else {
-                context = JAXBContext.newInstance(requestObject.getClass());
-                XmlContexts.JAXB.put(requestObject.getClass(), context);
-            }
+            JAXBContext context = XmlContexts.get(requestObject.getClass());
             if (requestObject instanceof Pair) {
                 Pair<?, ?> p = (Pair<?, ?>) requestObject;
                 Class<?> keyType = p.getKey().getClass();
