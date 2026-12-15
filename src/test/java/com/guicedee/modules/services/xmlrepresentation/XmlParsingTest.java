@@ -8,6 +8,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class XmlParsingTest {
@@ -20,6 +21,10 @@ class XmlParsingTest {
         public String name;
     }
 
+    public static class PayloadWithoutDefaultConstructor implements IXmlRepresentation<PayloadWithoutDefaultConstructor> {
+        public PayloadWithoutDefaultConstructor(String name) {}
+    }
+
     @Test
     void roundTripsRootAndPlainTypes() {
         var root = new RootPayload();
@@ -29,6 +34,30 @@ class XmlParsingTest {
         var plain = new PlainPayload();
         plain.name = "plain & ordinary text";
         assertEquals(plain.name, plain.fromXml(plain.toXml(), PlainPayload.class).name);
+    }
+
+    @Test
+    void readsOrdinaryXmlWithExternalEntityResolutionEnabled() {
+        var reader = new RootPayload() {
+            @Override
+            public boolean isResolveExternalEntities() {
+                return true;
+            }
+        };
+
+        var parsed = reader.fromXml("<payload><name>ordinary text</name></payload>", RootPayload.class);
+        assertEquals("ordinary text", parsed.name);
+    }
+
+    @Test
+    void wrapsMissingDefaultConstructorWithTargetTypeAndCause() {
+        var reader = new PayloadWithoutDefaultConstructor("fixture");
+        var failure = assertThrows(XmlRenderException.class,
+                () -> reader.fromXml("<payload/>", PayloadWithoutDefaultConstructor.class));
+
+        assertEquals("Unable to unmarshal XML as " + PayloadWithoutDefaultConstructor.class.getName(),
+                failure.getMessage());
+        assertInstanceOf(NoSuchMethodException.class, failure.getCause());
     }
 
     @Test

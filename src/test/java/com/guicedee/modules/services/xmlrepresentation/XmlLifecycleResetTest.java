@@ -142,6 +142,7 @@ class XmlLifecycleResetTest {
     void failedContextCreationCanBeRetried() {
         System.setProperty(FACTORY_PROPERTY, "com.guicedee.test.MissingJaxbContextFactory");
         var failure = assertThrows(XmlRenderException.class, () -> new Payload("first").toXml());
+        assertEquals("Unable to create JAXB context for " + Payload.class.getName(), failure.getMessage());
         assertInstanceOf(JAXBException.class, failure.getCause());
 
         System.setProperty(FACTORY_PROPERTY, FactoryA.class.getName());

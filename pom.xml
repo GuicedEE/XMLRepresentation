@@ -21,6 +21,8 @@
 
     <properties>
         <project.scm.nameUrl>/GuicedEE/Services</project.scm.nameUrl>
+        <!-- JaCoCo sets argLine when the inherited coverage profile is active. -->
+        <argLine></argLine>
     </properties>
 
     <dependencies>
@@ -119,7 +121,7 @@
                 <artifactId>maven-surefire-plugin</artifactId>
                 <configuration>
                     <!-- Tests are patched into the module; JAXB reflects on the test payload type. -->
-                    <argLine>--add-opens com.guicedee.xmlrepresentation/com.guicedee.modules.services.xmlrepresentation=jakarta.xml.bind,org.glassfish.jaxb.runtime</argLine>
+                    <argLine>@{argLine} --add-opens com.guicedee.xmlrepresentation/com.guicedee.modules.services.xmlrepresentation=jakarta.xml.bind,org.glassfish.jaxb.runtime</argLine>
                 </configuration>
             </plugin>
 
