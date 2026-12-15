@@ -15,13 +15,16 @@ import java.util.Map;
 class XmlContexts {
     private static final Map<Class<?>, JAXBContext> contexts = new HashMap<>();
 
-    static synchronized JAXBContext get(Class<?> type) throws JAXBException {
-        JAXBContext context = contexts.get(type);
-        if (context == null) {
-            context = JAXBContext.newInstance(type);
-            contexts.put(type, context);
+    static synchronized JAXBContext get(Class<?> type) {
+        return contexts.computeIfAbsent(type, XmlContexts::create);
+    }
+
+    private static JAXBContext create(Class<?> type) {
+        try {
+            return JAXBContext.newInstance(type);
+        } catch (JAXBException e) {
+            throw new XmlRenderException("Unable to create JAXB context for " + type.getName(), e);
         }
-        return context;
     }
 
     static synchronized void clear() {

@@ -1,7 +1,12 @@
 package com.guicedee.modules.services.xmlrepresentation;
 
 import com.guicedee.client.utils.Pair;
-import jakarta.xml.bind.*;
+import jakarta.xml.bind.JAXBContext;
+import jakarta.xml.bind.JAXBElement;
+import jakarta.xml.bind.JAXBException;
+import jakarta.xml.bind.JAXBIntrospector;
+import jakarta.xml.bind.Marshaller;
+import jakarta.xml.bind.Unmarshaller;
 
 import javax.xml.namespace.QName;
 import javax.xml.stream.XMLInputFactory;
@@ -9,7 +14,6 @@ import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
 import java.io.StringReader;
 import java.io.StringWriter;
-import java.lang.reflect.InvocationTargetException;
 
 /**
  * Defines XML marshalling and unmarshalling behavior for a type.
@@ -22,12 +26,11 @@ import java.lang.reflect.InvocationTargetException;
  */
 public interface IXmlRepresentation<J> {
 
-    @SuppressWarnings("unchecked")
     /**
      * Creates an instance of the supplied type from the provided XML string.
      * <p>
-     * If the target type is not annotated with a root element, the unmarshaller
-     * wraps the XML with a {@link JAXBElement} created from the simple class name.
+     * If JAXB does not recognize the target type as a root element, the
+     * unmarshaller binds the XML to the supplied class.
      * Parser settings for external entities and DTD support are taken from
      * {@link #isResolveExternalEntities()} and {@link #isSupportDTD()}.
      *
@@ -42,35 +45,33 @@ public interface IXmlRepresentation<J> {
             JAXBContext context = XmlContexts.get(type);
             JAXBIntrospector introspector = context.createJAXBIntrospector();
             Unmarshaller unmarshaller = context.createUnmarshaller();
+            XMLInputFactory factory = XMLInputFactory.newFactory();
+            factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false);
+            factory.setProperty(XMLInputFactory.SUPPORT_DTD, false);
+            if (isSupportDTD()) {
+                factory.setProperty(XMLInputFactory.SUPPORT_DTD, true);
+            }
+            if (isResolveExternalEntities()) {
+                factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, true);
+            } else {
+                factory.setXMLResolver((publicId, systemId, baseUri, namespace) -> {
+                    throw new XMLStreamException("External XML resources are disabled");
+                });
+            }
             try (StringReader sr = new StringReader(xml)) {
-                if (null == introspector.getElementName(instance)) {
-                    XMLInputFactory factory = XMLInputFactory.newFactory();
-                    factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, isResolveExternalEntities());
-                    factory.setProperty(XMLInputFactory.SUPPORT_DTD, isSupportDTD());
-                    XMLStreamReader streamReader = factory.createXMLStreamReader(sr);
-                    JAXBElement<J> customer = unmarshaller.unmarshal(streamReader, type);
-                    instance = customer.getValue();
-                } else {
-                    instance = (J) unmarshaller.unmarshal(sr);
+                XMLStreamReader streamReader = factory.createXMLStreamReader(sr);
+                try {
+                    if (introspector.getElementName(instance) == null) {
+                        return unmarshaller.unmarshal(streamReader, type).getValue();
+                    }
+                    return type.cast(unmarshaller.unmarshal(streamReader));
+                } finally {
+                    streamReader.close();
                 }
             }
-            return instance;
-        } catch (IllegalAccessException T) {
-            throw new XmlRenderException("Unable to IllegalAccessException ", T);
-        } catch (IllegalArgumentException T) {
-            throw new XmlRenderException("Unable to IllegalArgumentException ", T);
-        } catch (InstantiationException T) {
-            throw new XmlRenderException("Unable to InstantiationException ", T);
-        } catch (NoSuchMethodException T) {
-            throw new XmlRenderException("Unable to NoSuchMethodException ", T);
-        } catch (SecurityException T) {
-            throw new XmlRenderException("Unable to SecurityException ", T);
-        } catch (InvocationTargetException T) {
-            throw new XmlRenderException("Unable to InvocationTargetException ", T);
-        } catch (JAXBException T) {
-            throw new XmlRenderException("Unable to JAXBException ", T);
-        } catch (XMLStreamException T) {
-            throw new XmlRenderException("Unable to XMLStreamException ", T);
+        } catch (ReflectiveOperationException | IllegalArgumentException | SecurityException
+                 | JAXBException | XMLStreamException e) {
+            throw new XmlRenderException("Unable to unmarshal XML as " + type.getName(), e);
         }
     }
 
@@ -104,7 +105,6 @@ public interface IXmlRepresentation<J> {
                 @SuppressWarnings("rawtypes")
                 JAXBElement<?> jaxbElement = new JAXBElement(
                         new QName(requestObject.getClass().getSimpleName()), requestObject.getClass(), requestObject);
-                marshaller.setProperty("com.sun.xml.bind.xmlDeclaration", Boolean.FALSE);
                 marshaller.setProperty(Marshaller.JAXB_FORMATTED_OUTPUT, isFormattedOutput());
                 marshaller.setProperty(Marshaller.JAXB_FRAGMENT, isFragment());
                 marshaller.marshal(jaxbElement, stringWriter);
@@ -112,13 +112,15 @@ public interface IXmlRepresentation<J> {
                 marshaller.marshal(requestObject, stringWriter);
             }
             return stringWriter.toString();
+        } catch (XmlRenderException e) {
+            throw e;
         } catch (Exception e) {
             throw new XmlRenderException("Unable to marshal string writer from log intercepter", e);
         }
     }
 
     /**
-     * Whether the XML parser should resolve external entities.
+     * Whether the XML parser should resolve external entities. Enable only for trusted XML.
      *
      * @return {@code true} to allow resolving external entities
      */
@@ -127,7 +129,7 @@ public interface IXmlRepresentation<J> {
     }
 
     /**
-     * Whether the XML parser should support DTD processing.
+     * Whether the XML parser should support DTD processing. Enable only for trusted XML.
      *
      * @return {@code true} to allow DTD support
      */

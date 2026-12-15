@@ -139,6 +139,17 @@ class XmlLifecycleResetTest {
     }
 
     @Test
+    void failedContextCreationCanBeRetried() {
+        System.setProperty(FACTORY_PROPERTY, "com.guicedee.test.MissingJaxbContextFactory");
+        var failure = assertThrows(XmlRenderException.class, () -> new Payload("first").toXml());
+        assertInstanceOf(JAXBException.class, failure.getCause());
+
+        System.setProperty(FACTORY_PROPERTY, FactoryA.class.getName());
+        roundTrip("retry");
+        assertEquals(1, FactoryA.CREATED.get());
+    }
+
+    @Test
     void hookReleasesTheCachedContextAndItsBoundTypes() throws Exception {
         var context = new WeakReference<>(XmlContexts.get(Payload.class));
         hook().onDestroy();
